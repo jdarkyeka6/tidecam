@@ -4,6 +4,7 @@ struct CameraView: View {
     @StateObject private var camera = CameraManager()
     @State private var selectedMode: CameraMode = .photo
     @State private var showRecipes = false
+    @State private var showGrid = false
     @State private var showLibrary = false
     @State private var burstGestureTriggered = false
 
@@ -19,6 +20,7 @@ struct CameraView: View {
                 )
                 .ignoresSafeArea()
                 LinearGradient(colors: [.black.opacity(0.58), .clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false)
+                if showGrid { compositionGrid.allowsHitTesting(false).accessibilityHidden(true) }
                 controls
             } else { permissionView }
         }
@@ -29,6 +31,22 @@ struct CameraView: View {
         } message: {
             Text(camera.errorMessage ?? "Unknown camera error")
         }
+    }
+
+    private var compositionGrid: some View {
+        GeometryReader { geometry in
+            Path { path in
+                let w = geometry.size.width
+                let h = geometry.size.height
+                for index in 1...2 {
+                    let fraction = CGFloat(index) / 3
+                    path.move(to: CGPoint(x: w * fraction, y: 0))
+                    path.addLine(to: CGPoint(x: w * fraction, y: h))
+                    path.move(to: CGPoint(x: 0, y: h * fraction))
+                    path.addLine(to: CGPoint(x: w, y: h * fraction))
+                }
+            }.stroke(.white.opacity(0.35), lineWidth: 0.75)
+        }.ignoresSafeArea()
     }
 
     private var controls: some View {
@@ -43,7 +61,7 @@ struct CameraView: View {
                     if camera.isRecording {
                         Text("● REC").font(.system(size: 8, weight: .bold)).foregroundStyle(.red)
                     } else {
-                        Text(camera.activeRecipe.name.uppercased()).font(.system(size: 8, weight: .bold)).foregroundStyle(.yellow)
+                        Text(camera.activeRecipe.name.uppercased()).font(.system(size: 8, weight: .bold)).foregroundStyle(.cyan)
                     }
                 }
                 Spacer()
@@ -55,6 +73,18 @@ struct CameraView: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 18)
             .padding(.top, 8)
+
+            HStack {
+                Button { showGrid.toggle() } label: {
+                    Image(systemName: "grid")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(showGrid ? Color.cyan : Color.white)
+                        .frame(width: 44, height: 44)
+                        .background(.black.opacity(0.55), in: Circle())
+                }
+                .accessibilityLabel(showGrid ? "Hide composition grid" : "Show composition grid")
+                Spacer()
+            }.padding(.horizontal, 18).padding(.top, 8)
 
             Spacer()
 
@@ -69,7 +99,7 @@ struct CameraView: View {
                                 .foregroundStyle(abs(camera.zoomFactor - factor) < 0.08 ? .black : .white)
                                 .frame(width: 44, height: 34)
                                 .background(
-                                    abs(camera.zoomFactor - factor) < 0.08 ? Color.yellow : Color.black.opacity(0.48),
+                                    abs(camera.zoomFactor - factor) < 0.08 ? Color.cyan : Color.black.opacity(0.48),
                                     in: Capsule()
                                 )
                         }
@@ -93,12 +123,13 @@ struct CameraView: View {
                                 withAnimation(.snappy) { selectedMode = mode }
                             } label: {
                                 VStack(spacing: 3) {
-                                    Text(mode.rawValue).font(.system(size: 13, weight: selectedMode == mode ? .bold : .medium))
+                                    Text(mode.rawValue).font(.system(size: 13, weight: selectedMode == mode ? .bold : .medium)).tracking(0.5)
                                     if !mode.isImplemented { Text("SOON").font(.system(size: 7, weight: .bold)) }
+                                    if selectedMode == mode { Capsule().fill(Color.cyan).frame(width: 18, height: 3) }
                                 }
-                                .foregroundStyle(selectedMode == mode ? .yellow : .white.opacity(mode.isImplemented ? 0.72 : 0.38))
+                                .foregroundStyle(selectedMode == mode ? .cyan : .white.opacity(mode.isImplemented ? 0.72 : 0.38))
                             }
-                            .disabled(camera.isRecording || camera.isPreparingVideo)
+                            .disabled(camera.isRecording || camera.isPreparingVideo || camera.isCapturing || !mode.isImplemented)
                         }
                     }
                     .padding(.horizontal, 30)
@@ -157,6 +188,7 @@ struct CameraView: View {
                         }
                     )
                     .disabled(shutterDisabled)
+                    .accessibilityLabel(selectedMode == .video ? (camera.isRecording ? "Stop recording" : "Record video") : "Capture photo")
 
                     Spacer()
 
@@ -167,7 +199,10 @@ struct CameraView: View {
                 }
                 .padding(.horizontal, 28)
             }
+            .padding(.top, 14)
             .padding(.bottom, 18)
+            .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 28))
+            .padding(.horizontal, 8)
         }
     }
 
@@ -181,14 +216,14 @@ struct CameraView: View {
             }
         } else if camera.isBursting {
             ZStack {
-                Circle().fill(.yellow).frame(width: 58, height: 58)
+                Circle().fill(.cyan).frame(width: 58, height: 58)
                 Text("\(camera.burstCount)")
                     .font(.system(size: 17, weight: .black, design: .rounded))
                     .foregroundStyle(.black)
                     .monospacedDigit()
             }
         } else {
-            Circle().fill(selectedMode == .detail ? .yellow : .white).frame(width: camera.isCapturing ? 58 : 66, height: camera.isCapturing ? 58 : 66)
+            Circle().fill(selectedMode == .detail ? .cyan : .white).frame(width: camera.isCapturing ? 58 : 66, height: camera.isCapturing ? 58 : 66)
         }
     }
 
@@ -212,9 +247,9 @@ struct CameraView: View {
                 Text("\(camera.detailFrameCount)×").font(.caption.monospacedDigit().bold())
             }
             if camera.isCapturing {
-                ProgressView(value: camera.detailProgress).tint(.yellow)
+                ProgressView(value: camera.detailProgress).tint(.cyan)
             } else {
-                Slider(value: Binding(get: { Double(camera.detailFrameCount) }, set: { camera.detailFrameCount = Int($0) }), in: 4...30, step: 2).tint(.yellow)
+                Slider(value: Binding(get: { Double(camera.detailFrameCount) }, set: { camera.detailFrameCount = Int($0) }), in: 4...30, step: 2).tint(.cyan)
             }
             Text(camera.isCapturing ? "Hold still while TideCam collects the cleanest information from the scene." : "More frames can improve the source data but take longer to capture.").font(.caption2).foregroundStyle(.white.opacity(0.7)).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -284,7 +319,7 @@ struct CameraView: View {
                             Text("\(recipe.detailFrames) Detail frames\(recipe.rawEnabled ? " • RAW" : "")").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        if camera.activeRecipe.id == recipe.id { Image(systemName: "checkmark").foregroundStyle(.yellow) }
+                        if camera.activeRecipe.id == recipe.id { Image(systemName: "checkmark").foregroundStyle(.cyan) }
                     }
                 }
                 .foregroundStyle(.primary)
