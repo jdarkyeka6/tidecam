@@ -40,12 +40,15 @@ struct DetailProcessor {
                        colorSpace: CGColorSpaceCreateDeviceRGB())
         let brightness = (Double(rgba[0]) + Double(rgba[1]) + Double(rgba[2])) / (3 * 255)
 
-        guard let cgImage = context.createCGImage(ciImage, from: extent) else { return nil }
+        // Evaluate a bounded, consistently scaled image without recompressing the original.
+        let scale = min(1, 1600 / max(extent.width, extent.height))
+        let sample = ciImage.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let cgImage = context.createCGImage(sample, from: sample.extent.integral) else { return nil }
         let sharpness = laplacianVariance(cgImage)
 
         // Penalise frames approaching clipped black/white while strongly
         // rewarding local edge energy. Values are relative within a burst.
-        let exposurePenalty = abs(brightness - 0.5) * 0.25
+        let exposurePenalty = max(0, 0.10 - brightness) * 5 + max(0, brightness - 0.90) * 5
         let score = log1p(sharpness) - exposurePenalty
         return Candidate(data: data, image: uiImage, sharpness: sharpness, brightness: brightness, score: score)
     }

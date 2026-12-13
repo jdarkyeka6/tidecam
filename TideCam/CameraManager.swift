@@ -208,7 +208,7 @@ final class CameraManager: NSObject, ObservableObject {
         }
 
         if photoOutput.isFastCapturePrioritizationSupported {
-            photoOutput.isFastCapturePrioritizationEnabled = true
+            photoOutput.isFastCapturePrioritizationEnabled = false
         }
 
         if photoOutput.isContentAwareDistortionCorrectionSupported {
@@ -405,7 +405,7 @@ final class CameraManager: NSObject, ObservableObject {
         guard detailFramesRemaining > 0 else { finishDetailBurst(); return }
         let settings = makeProcessedPhotoSettings()
         applyMaximumPhotoDimensions(to: settings)
-        settings.photoQualityPrioritization = .balanced
+        settings.photoQualityPrioritization = .quality
         if photoOutput.isContentAwareDistortionCorrectionSupported {
             settings.isAutoContentAwareDistortionCorrectionEnabled = true
         }
